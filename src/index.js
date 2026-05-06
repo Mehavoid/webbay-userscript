@@ -1,27 +1,37 @@
-'use strict';
+const request = (method, url, callback) => {
+  const xhr = new XMLHttpRequest();
+  xhr.onreadystatechange = () => {
+    if (xhr.readyState === xhr.DONE) {
+      if (xhr.status === 0 || xhr.status === 200) {
+        callback(null, xhr.responseText);
+      } else {
+        callback(new Error(`${xhr.status} - ${xhr.responseText}`), null);
+      }
+    }
+  };
+  xhr.open(method, url, true);
+  try {
+    xhr.send(null);
+  } catch {}
+};
 
-const DOMAIN = ['krakenfiles', 'webshare'];
+const createURL = (endpoint, params) =>
+  new URL(endpoint, API_URL) + '?' + new URLSearchParams(params);
 
-const TIMEOUT = 10000;
-
-const request = (url, body) => {
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), TIMEOUT);
-  return fetch(url, { method: 'POST', signal: ac.signal, body }).then((res) => {
-    clearTimeout(timer);
-    const { status } = res;
-    if (status === 200) return res.json();
-    throw new Error('HTTP status code: ' + status);
+const api = (params, callback) => {
+  const link = createURL('/api/v2/link', params);
+  const download = createURL('/api/v2/download', params);
+  request('GET', link, (error, data) => {
+    if (error) {
+      callback(false, error.message);
+    } else {
+      redirect(download);
+      callback(true, data);
+    }
   });
 };
 
-const api = (data) => {
-  const form = new FormData();
-  for (const [k, v] of Object.entries(data)) form.set(k, v);
-  return request(API_URL, form);
-};
-
-const setPrivacy = (a) => a.setAttribute('rel', 'noopener noreferrer');
+const setPrivacy = (a) => a.setAttribute('rel', 'noreferrer noopener');
 
 const redirect = (url) => {
   const a = document.createElement('a');
@@ -31,31 +41,22 @@ const redirect = (url) => {
   a.dispatchEvent(new MouseEvent('click'));
 };
 
-const match = ({ host }) => {
-  const chunks = host.split('.');
+const match = (s, whitelist = ['krakenfiles', 'webshare']) => {
+  const chunks = s.split('.');
   while (chunks.length > 0) {
     const chunk = chunks.pop();
-    if (DOMAIN.includes(chunk)) return true;
+    if (whitelist.includes(chunk)) return true;
   }
   return false;
 };
 
-const ok = ({ success, data }) => {
-  if (success) redirect(data);
-  return { success, text: data };
+const warn = (target) => (success, text) => {
+  const span = document.createElement('span');
+  span.classList.add('wb', 'wb-' + success.toString());
+  span.setAttribute('data-wb-tooltip', text);
+  span.setAttribute('tabindex', '0');
+  target.appendChild(span);
 };
-
-const fail = (e) => ({ success: false, text: e.message });
-
-const warn =
-  (target) =>
-  ({ success, text }) => {
-    const span = document.createElement('span');
-    span.classList.add('wb', 'wb-' + success.toString());
-    span.setAttribute('data-wb-tooltip', text);
-    span.setAttribute('tabindex', '0');
-    target.appendChild(span);
-  };
 
 const bindEvent = (element, type, listener, capture) => {
   const handler = (event) => {
@@ -67,10 +68,10 @@ const bindEvent = (element, type, listener, capture) => {
 
 const eventHandler = (event) => {
   const { target } = event;
-  const m = match(target);
+  const m = match(target.host);
   setPrivacy(target);
   if (m) {
-    api({ link: target.href }).then(ok, fail).then(warn(target));
+    api({ link: target.href }, warn(target));
     event.preventDefault();
   }
 };
