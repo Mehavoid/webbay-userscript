@@ -40,13 +40,17 @@ const IIFE_END = ');';
 
 const toUpperCamel = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const backtick = (s) => '`' + s + '`';
-
-const quote = (s) => '"' + s + '"';
+const backtick = (s) =>
+  '`' +
+  String(s)
+    .replace(/\\/g, '\\\\')
+    .replace(/`/g, '\\`')
+    .replace(/\$\{/g, '\\${') +
+  '`';
 
 const wrapCode = (source, context) => {
   const func = vm.compileFunction(source, Object.keys(context));
-  const args = Object.values(context).map(quote);
+  const args = Object.values(context).map(backtick);
   return '!' + func.toString() + '(' + args.join(',') + ');';
 };
 
