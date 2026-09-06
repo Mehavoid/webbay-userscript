@@ -10,32 +10,9 @@ const options = {
   filepath: { type: 'string' },
 };
 
-const parseCookies = (cookie) => {
-  const reserved = [
-    'expires',
-    'max-age',
-    'domain',
-    'path',
-    'secure',
-    'httponly',
-    'samesite',
-  ];
-  const values = [];
-  const items = cookie.match(/[^= ]+=[^; ]+/g);
-  for (const item of items) {
-    const [key, val = ''] = item.split('=');
-    if (reserved.includes(key.toLowerCase())) continue;
-    values.push([key.trim(), val.trim()]);
-  }
-  return Object.fromEntries(values);
-};
-
-const joinCookies = (cookie) => {
-  const values = [];
-  for (const items of Object.entries(cookie)) {
-    values.push(items.join('='));
-  }
-  return values.join('; ');
+const parseCookie = (s) => {
+  const index = s.indexOf(';');
+  return index === -1 ? s.trim() : s.slice(0, index).trim();
 };
 
 class API {
@@ -65,9 +42,7 @@ class API {
 
     if (response.status !== 302) throw new Error('Login failed');
 
-    this.#cookie = joinCookies(
-      parseCookies(response.headers.get('Set-Cookie')),
-    );
+    this.#cookie = response.headers.getSetCookie().map(parseCookie).join('; ');
   }
 
   async auth() {
